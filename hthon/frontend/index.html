@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrisisGrid AI V4</title>
+    <link rel="stylesheet" href="/static/style.css?v=9">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="warning-banner" class="warning-banner stable">
+        <i class="fa-solid fa-circle-check"></i> SYSTEM ONLINE AND STABLE
+    </div>
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fa-solid fa-bolt text-blue"></i>
+                <h2>CRISISGRID AI</h2>
+            </div>
+            <p class="subtitle">Autonomous Resource Negotiator</p>
+            
+            <div class="control-group">
+                <h3><i class="fa-solid fa-robot"></i> AI Controller</h3>
+                <div class="toggle-container">
+                    <span id="ai-status-text">WITH CrisisGrid AI</span>
+                    <label class="switch">
+                        <input type="checkbox" id="ai-toggle" checked>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+                <div class="toggle-container" style="margin-top: 10px;">
+                    <span style="font-weight: 600; font-size: 0.9rem;">Show Dependencies</span>
+                    <label class="switch">
+                        <input type="checkbox" id="dep-toggle">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3><i class="fa-solid fa-triangle-exclamation"></i> Disaster Scenarios</h3>
+                <label for="disaster-type" style="font-size: 0.85rem; color: var(--text-muted);">Select Emergency:</label>
+                <select id="disaster-type" class="dropdown">
+                    <option value="storm">⛈️ Storm / Power Outage</option>
+                    <option value="fire">🔥 Fire Emergency</option>
+                    <option value="medical">🏥 Medical Emergency</option>
+                    <option value="traffic">🚧 Traffic Congestion</option>
+                </select>
+                <button id="btn-predict" class="btn btn-warning"><i class="fa-solid fa-crystal-ball"></i> Predict Overload</button>
+                <button id="btn-trigger" class="btn btn-danger"><i class="fa-solid fa-burst"></i> Trigger Failure</button>
+                <button id="btn-kill" class="btn btn-dark"><i class="fa-solid fa-skull"></i> Kill Agent</button>
+                <button id="btn-replay" class="btn btn-secondary" style="background-color: var(--accent);"><i class="fa-solid fa-play"></i> Replay Last Scenario</button>
+                <button id="btn-reset" class="btn btn-secondary"><i class="fa-solid fa-rotate-left"></i> Reset System</button>
+            </div>
+
+            <div class="control-group">
+                <h3><i class="fa-solid fa-clock"></i> Time of Day</h3>
+                <input type="range" id="time-slider" min="0" max="23" value="12" class="slider-input">
+                <div class="slider-labels">
+                    <span>0:00</span>
+                    <span id="time-val" style="font-weight: bold; color: var(--accent);">12:00</span>
+                    <span>23:00</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3><i class="fa-solid fa-users"></i> System Scale</h3>
+                <input type="range" id="agent-slider" min="10" max="500" value="50" class="slider-input">
+                <div class="slider-labels">
+                    <span>10</span>
+                    <span id="slider-val" style="font-weight: bold; color: var(--accent);">50</span>
+                    <span>500</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="topbar">
+                <div class="stat-box">
+                    <span class="stat-label">Period</span>
+                    <span class="stat-val" id="top-period" style="color: var(--accent);">Afternoon Peak</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Weather</span>
+                    <span class="stat-val" id="top-weather"><i class="fa-solid fa-sun"></i> Clear Sky | 22°C</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">System Status</span>
+                    <span class="stat-val" id="top-status" style="color: var(--green);">Stable</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Response Time</span>
+                    <span class="stat-val" id="top-response" style="color: var(--accent);">-- ms</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Active Agents</span>
+                    <span class="stat-val" id="top-agents">50</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Fairness Score</span>
+                    <span class="stat-val" id="top-fairness" style="color: var(--yellow);">1.00</span>
+                </div>
+                <button id="btn-phonebook" class="btn btn-dark" style="background-color: #0f172a; margin-left: auto; width: auto; padding: 10px 20px;"><i class="fa-solid fa-address-book"></i> Emergency Contacts</button>
+            </header>
+
+            <!-- Map and Legend Row -->
+            <div class="map-row">
+                <div class="map-container">
+                    <div id="map"></div>
+                </div>
+                <div class="legend-panel glass-panel">
+                    <h3>Agent Status</h3>
+                    <div class="legend-item"><div class="node-indicator" style="background: #22C55E;"></div> Stable</div>
+                    <div class="legend-item"><div class="node-indicator" style="background: #FACC15;"></div> High Load (Pulse)</div>
+                    <div class="legend-item"><div class="node-indicator" style="background: #EF4444;"></div> Failure (Blink)</div>
+                    <hr>
+                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 5px; margin-top: 5px;">AGENT TYPES</div>
+                    <div class="legend-item"><i class="fa-solid fa-hospital" style="color: var(--text-muted); width: 16px;"></i> Hospital</div>
+                    <div class="legend-item"><i class="fa-solid fa-fire-extinguisher" style="color: var(--text-muted); width: 16px;"></i> Fire Station</div>
+                    <div class="legend-item"><i class="fa-solid fa-droplet" style="color: var(--text-muted); width: 16px;"></i> Water Plant</div>
+                    <div class="legend-item"><i class="fa-solid fa-bolt" style="color: var(--text-muted); width: 16px;"></i> Power Grid</div>
+                    <div class="legend-item"><i class="fa-solid fa-industry" style="color: var(--text-muted); width: 16px;"></i> Industrial</div>
+                    <div class="legend-item"><i class="fa-solid fa-house" style="color: var(--text-muted); width: 16px;"></i> Normal</div>
+                </div>
+            </div>
+            
+            <!-- Bottom Row: Chart & Logs -->
+            <div class="bottom-row" style="display: flex; height: 40vh; min-height: 350px;">
+                <div class="bottom-left-column" style="display: flex; flex-direction: column; flex: 2; border-right: 1px solid var(--border);">
+                    <div class="chart-panel glass-panel" style="flex: 2; padding: 15px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column;">
+                        <h3 style="font-size: 0.95rem; color: var(--text-main); margin-bottom: 10px;"><i class="fa-solid fa-chart-line"></i> System Load vs Capacity</h3>
+                        <div class="chart-container" style="flex-grow: 1; position: relative;">
+                            <canvas id="loadChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="xai-panel glass-panel" style="flex: 1; padding: 15px; display: flex; flex-direction: column; background: var(--bg-main);">
+                        <h3 style="font-size: 0.95rem; color: var(--text-main); margin-bottom: 10px;"><i class="fa-solid fa-brain"></i> AI Decision Explanations</h3>
+                        <div id="xai-output" class="log-output" style="background: rgba(37, 99, 235, 0.05); font-family: 'Inter', sans-serif;">
+                            <!-- XAI goes here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="logs-panel glass-panel" style="flex: 1; padding: 15px; display: flex; flex-direction: column; background: var(--bg-panel);">
+                    <h3 style="font-size: 0.95rem; color: var(--text-main); margin-bottom: 10px;"><i class="fa-solid fa-terminal"></i> Negotiation Logs</h3>
+                    <div id="log-output" class="log-output">
+                        <!-- Logs go here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Performance Modal -->
+    <div id="score-modal" class="modal">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h2>Simulation Complete</h2>
+                <span class="close-modal" id="close-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <h1 id="score-text" style="color: var(--accent); font-size: 2.5rem; text-align: center; margin-bottom: 20px;">System Efficiency: 89%</h1>
+                <p><b>Failures Prevented:</b> <span id="score-prevented"></span></p>
+                <p><b>Response Time:</b> <span id="score-response"></span></p>
+                <p><b>Total Agents Preserved:</b> <span id="score-preserved"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phonebook Modal -->
+    <div id="phonebook-modal" class="modal">
+        <div class="modal-content glass-panel" style="width: 500px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-address-book"></i> Emergency Contacts</h2>
+                <span class="close-modal" id="close-phonebook">&times;</span>
+            </div>
+            <div class="modal-body">
+                <ul class="contact-list">
+                    <li><i class="fa-solid fa-bolt" style="color: var(--yellow);"></i> <b>BESCOM (Grid Command):</b> 1912</li>
+                    <li><i class="fa-solid fa-hospital" style="color: var(--red);"></i> <b>National Ambulance / Medical:</b> 108</li>
+                    <li><i class="fa-solid fa-fire-extinguisher" style="color: #EA580C;"></i> <b>Bengaluru Fire Control Room:</b> 101</li>
+                    <li><i class="fa-solid fa-droplet" style="color: var(--accent);"></i> <b>BWSSB (Water Infrastructure):</b> 1916</li>
+                    <li><i class="fa-solid fa-industry" style="color: #FB8C00;"></i> <b>BBMP Control Room (Disaster Mgmt):</b> 1533</li>
+                    <li><i class="fa-solid fa-robot"></i> <b>CrisisGrid AI Overseer:</b> 1077 (Emergency Relief)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="/static/script.js?v=9"></script>
+</body>
+</html>
